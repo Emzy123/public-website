@@ -139,7 +139,7 @@ export function AboutPageEditor({ data, onChange }: { data: AboutContent; onChan
             <li key={member.id}>{member.name || 'Untitled'} — {member.title || 'No title'}</li>
           ))}
           {data.team.length > 8 && <li className="text-slate-500">+{data.team.length - 8} more</li>}
-          {data.team.length === 0 && <li className="text-slate-500">Empty — public site will use built-in defaults.</li>}
+          {data.team.length === 0 && <li className="text-slate-500">Empty — the Leadership Team section is hidden on the About page.</li>}
         </ul>
         <a href="/admin/team" className="mt-4 inline-block text-xs font-semibold text-[#D4AF37] hover:underline">
           Open Leadership Team manager →

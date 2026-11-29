@@ -298,82 +298,84 @@ export default function AboutClient({
         </div>
       </section>
 
-      <section className="py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4 md:px-6">
-          <div className="text-center mb-12">
-            <span className="text-xs text-[#d9711b] uppercase tracking-widest font-semibold">{teamSection.eyebrow}</span>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-[#0d1a4a] mt-3">{teamSection.title}</h2>
-            <p className="text-slate-500 mt-3 max-w-xl mx-auto text-sm">{teamSection.subtitle}</p>
-          </div>
+      {team && team.length > 0 && (
+        <section className="py-20 bg-white">
+          <div className="max-w-7xl mx-auto px-4 md:px-6">
+            <div className="text-center mb-12">
+              <span className="text-xs text-[#d9711b] uppercase tracking-widest font-semibold">{teamSection.eyebrow}</span>
+              <h2 className="text-3xl md:text-4xl font-extrabold text-[#0d1a4a] mt-3">{teamSection.title}</h2>
+              <p className="text-slate-500 mt-3 max-w-xl mx-auto text-sm">{teamSection.subtitle}</p>
+            </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {team.map((member) => {
-              const photo = member.photo?.trim() ?? '';
-              const emoji = member.empireEmoji?.trim() ?? '';
-              const brief = member.brief?.trim() ?? '';
-              const title = member.title?.trim() ?? '';
-              const quote = member.quote?.trim() ?? '';
-              const tags = mapLeadershipTags(member.empire);
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {team.map((member) => {
+                const photo = member.photo?.trim() ?? '';
+                const emoji = member.empireEmoji?.trim() ?? '';
+                const brief = member.brief?.trim() ?? '';
+                const title = member.title?.trim() ?? '';
+                const quote = member.quote?.trim() ?? '';
+                const tags = mapLeadershipTags(member.empire);
 
-              return (
-                <button
-                  key={member.id}
-                  onClick={() => setSelectedMember(member)}
-                  className="group text-left bg-[#f6f2e8] rounded-2xl overflow-hidden border border-slate-200 hover:border-[#d9711b]/60 hover:shadow-xl hover:shadow-[#d9711b]/10 hover:-translate-y-1 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#d9711b]"
-                >
-                  <div className="relative h-52 overflow-hidden bg-slate-200">
-                    {photo ? (
-                      <Image
-                        src={photo}
-                        alt={member.name}
-                        fill
-                        className="object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-[#0d1a4a]/10 text-4xl font-extrabold text-[#d9711b]">
-                        {(member.name || '?').trim().charAt(0).toUpperCase()}
+                return (
+                  <button
+                    key={member.id}
+                    onClick={() => setSelectedMember(member)}
+                    className="group text-left bg-[#f6f2e8] rounded-2xl overflow-hidden border border-slate-200 hover:border-[#d9711b]/60 hover:shadow-xl hover:shadow-[#d9711b]/10 hover:-translate-y-1 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#d9711b]"
+                  >
+                    <div className="relative h-52 overflow-hidden bg-slate-200">
+                      {photo ? (
+                        <Image
+                          src={photo}
+                          alt={member.name}
+                          fill
+                          className="object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-[#0d1a4a]/10 text-4xl font-extrabold text-[#d9711b]">
+                          {(member.name || '?').trim().charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      {emoji && (
+                        <div className="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d1a4a]/80 backdrop-blur-sm text-white text-xs font-semibold border border-[#d9711b]/30">
+                          <span>{emoji}</span>
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-[#0d1a4a]/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-4 text-center">
+                        <p className="text-[#d9711b] text-xs font-bold uppercase tracking-wider mb-2">View Profile</p>
+                        {brief && (
+                          <p className="text-white text-xs leading-relaxed">{brief}</p>
+                        )}
                       </div>
-                    )}
-                    {emoji && (
-                      <div className="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d1a4a]/80 backdrop-blur-sm text-white text-xs font-semibold border border-[#d9711b]/30">
-                        <span>{emoji}</span>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-[#0d1a4a]/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-4 text-center">
-                      <p className="text-[#d9711b] text-xs font-bold uppercase tracking-wider mb-2">View Profile</p>
-                      {brief && (
-                        <p className="text-white text-xs leading-relaxed">{brief}</p>
+                    </div>
+
+                    <div className="p-5">
+                      <h3 className="font-extrabold text-[#0d1a4a] text-base group-hover:text-[#d9711b] transition-colors">{member.name}</h3>
+                      {title && <p className="text-slate-500 text-xs mt-0.5">{title}</p>}
+                      {tags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {tags.map(({ label, isPillar }) => (
+                            <span
+                              key={label}
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                                isPillar ? 'bg-[#d9711b]/15 text-[#0d1a4a] font-semibold' : 'bg-slate-200/80 text-slate-700'
+                              }`}
+                            >
+                              {label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {quote && (
+                        <p className="text-slate-400 text-xs mt-2 line-clamp-2 italic">&ldquo;{quote}&rdquo;</p>
                       )}
                     </div>
-                  </div>
-
-                  <div className="p-5">
-                    <h3 className="font-extrabold text-[#0d1a4a] text-base group-hover:text-[#d9711b] transition-colors">{member.name}</h3>
-                    {title && <p className="text-slate-500 text-xs mt-0.5">{title}</p>}
-                    {tags.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {tags.map(({ label, isPillar }) => (
-                          <span
-                            key={label}
-                            className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                              isPillar ? 'bg-[#d9711b]/15 text-[#0d1a4a] font-semibold' : 'bg-slate-200/80 text-slate-700'
-                            }`}
-                          >
-                            {label}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {quote && (
-                      <p className="text-slate-400 text-xs mt-2 line-clamp-2 italic">&ldquo;{quote}&rdquo;</p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section className="py-20 bg-[#0d1a4a]">
         <div className="max-w-4xl mx-auto px-4 md:px-6">

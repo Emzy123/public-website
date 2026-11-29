@@ -21,12 +21,23 @@ jest.mock('@admin/components/ui/ImageUploadField', () => ({
 
 describe('/admin/team ordering & persistence', () => {
   const baseAbout = getDefaultContent('about');
+  const memberTemplate = {
+    photo: '/images/team/joy-ahoyiza-sule.jpg',
+    title: 'Team Lead',
+    empire: 'Agriculture',
+    empireEmoji: '🌾',
+    brief: 'Short brief',
+    quote: 'Short quote',
+    achievement: 'Short achievement',
+    bio: 'Long bio',
+    hideContact: false,
+  };
   const initialAbout = {
     ...baseAbout,
     team: [
-      { ...baseAbout.team[0], id: 'm1', name: 'Alice First' },
-      { ...baseAbout.team[1], id: 'm2', name: 'Bob Second' },
-      { ...baseAbout.team[2], id: 'm3', name: 'Charlie Third' },
+      { ...memberTemplate, id: 'm1', name: 'Alice First' },
+      { ...memberTemplate, id: 'm2', name: 'Bob Second' },
+      { ...memberTemplate, id: 'm3', name: 'Charlie Third' },
     ],
   };
 
@@ -118,5 +129,37 @@ describe('/admin/team ordering & persistence', () => {
       '/api/admin/content/about/publish',
       expect.objectContaining({ method: 'POST' })
     );
+  });
+
+  it('omits Reset to defaults and Load default team buttons for populated and empty teams', async () => {
+    const mockGet = (teamData: typeof initialAbout.team) =>
+      jest.fn(async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'test-csrf-token' },
+        json: async () => ({
+          key: 'about',
+          data: { ...baseAbout, team: teamData },
+          meta: { hasDraft: false, hasUnpublishedChanges: false },
+          previewPath: '/about',
+        }),
+      })) as jest.Mock;
+
+    global.fetch = mockGet(initialAbout.team);
+    const { unmount } = render(<AdminTeamPage />);
+    await waitFor(() => expect(screen.getByText('Alice First')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /Reset to defaults/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Load default team/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ Add team member' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Remove' }).length).toBe(3);
+    unmount();
+
+    global.fetch = mockGet([]);
+    render(<AdminTeamPage />);
+    await waitFor(() => expect(screen.getByText('No team members yet')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /Reset to defaults/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Load default team/i })).not.toBeInTheDocument();
   });
 });
