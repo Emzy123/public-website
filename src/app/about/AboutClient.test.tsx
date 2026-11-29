@@ -147,12 +147,23 @@ describe('AboutClient — Team Cards & Modal (agent/team-cards)', () => {
   });
 
   it('renders team cards strictly in configured CMS array order', () => {
+    const templateMember = {
+      photo: '/images/team/joy-ahoyiza-sule.jpg',
+      title: 'Lead',
+      empire: 'Agriculture',
+      empireEmoji: '🌾',
+      brief: 'Brief.',
+      quote: 'Quote.',
+      achievement: 'Achievement.',
+      bio: 'Bio.',
+      hideContact: false,
+    };
     const about = {
       ...baseAbout,
       team: [
-        { ...baseAbout.team[2], id: 'first-in-order', name: 'Ordered First Member' },
-        { ...baseAbout.team[0], id: 'second-in-order', name: 'Ordered Second Member' },
-        { ...baseAbout.team[1], id: 'third-in-order', name: 'Ordered Third Member' },
+        { ...templateMember, id: 'first-in-order', name: 'Ordered First Member' },
+        { ...templateMember, id: 'second-in-order', name: 'Ordered Second Member' },
+        { ...templateMember, id: 'third-in-order', name: 'Ordered Third Member' },
       ],
     };
 
@@ -174,5 +185,25 @@ describe('AboutClient — Team Cards & Modal (agent/team-cards)', () => {
       'Ordered Second Member',
       'Ordered Third Member',
     ]);
+  });
+
+  it('hides the entire Leadership Team section (including headings) when team is empty', () => {
+    const emptyTeamAbout = {
+      ...baseAbout,
+      team: [],
+    };
+
+    render(
+      <AboutClient
+        content={emptyTeamAbout}
+        whatsappUrl="https://wa.me/2348000000000"
+        whatsappDisplay="+234 800 000 0000"
+      />
+    );
+
+    expect(screen.queryByText('The Builders')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Leadership Team' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Click any card to read the full profile.')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Meet Our Founder' })).toBeInTheDocument();
   });
 });
