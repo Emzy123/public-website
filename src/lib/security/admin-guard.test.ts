@@ -65,4 +65,17 @@ describe('Admin Route Guards & Middleware Security', () => {
     const json = await res.json();
     expect(json.error).toBe('Unauthorized');
   });
+
+  it('Signed out or non-admin: /admin/team redirects to /admin/login and /api/admin/content/about/publish returns 401', async () => {
+    const teamReq = new NextRequest('http://localhost:3000/admin/team');
+    const teamRes = await middleware(teamReq);
+    expect(teamRes.status).toBe(307);
+    expect(teamRes.headers.get('location') || '').toContain('/admin/login?next=%2Fadmin%2Fteam');
+
+    const publishReq = new NextRequest('http://localhost:3000/api/admin/content/about/publish', {
+      method: 'POST',
+    });
+    const publishRes = await middleware(publishReq);
+    expect(publishRes.status).toBe(401);
+  });
 });
