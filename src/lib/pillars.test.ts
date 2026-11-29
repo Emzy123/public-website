@@ -68,4 +68,18 @@ describe('Pillars and Leadership Mapping (Unified Config)', () => {
       'Cross-Pillar: Social Impact',
     ]);
   });
+
+  it('preserves custom focus area labels verbatim (e.g. Media & Design) and returns empty for blank values', () => {
+    expect(mapLeadershipTags('Media & Design')).toEqual([
+      { label: 'Media & Design', isPillar: false },
+    ]);
+    expect(mapLeadershipTags('Design & Branding, Creative Direction')).toEqual([
+      { label: 'Design & Branding', isPillar: false },
+      { label: 'Creative Direction', isPillar: false },
+    ]);
+    expect(mapLeadershipTags('')).toEqual([]);
+    expect(mapLeadershipTags('   ,  ')).toEqual([]);
+    expect(mapLeadershipTags(null)).toEqual([]);
+    expect(mapLeadershipTags(undefined)).toEqual([]);
+  });
 });
