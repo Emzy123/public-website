@@ -48,7 +48,7 @@ export default async function PortalPage() {
           status: credential.status,
           referralCode: credential.referralCode,
           profileCompletenessPct: credential.profileCompletenessPct,
-          createdAt: credential.issuedAt,
+          createdAt: credential.profileCreatedAt,
         };
         if (credential.chapterId) {
           chapter = {

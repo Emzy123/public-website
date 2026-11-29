@@ -4,6 +4,7 @@ import { GET } from './route';
 import { db } from '@/lib/db';
 import { getMongoDb } from '@/lib/db/mongodb';
 import * as sessionModule from '@/lib/auth/session';
+import * as memberIdModule from '@/lib/members/member-id';
 
 jest.mock('@/lib/db', () => ({
   db: {
@@ -151,9 +152,83 @@ describe('GET /api/auth/me resilience', () => {
     expect(body.user.roles).toEqual(['member']);
     expect(body.user.chapterIds).toEqual(['fulokoja']);
     expect(body.user.memberId).toBeNull();
+    expect(body.user.credential).toBeNull();
     expect(body.user.memberCard).toBeNull();
+    expect(body.user.profile.createdAt).toBeUndefined();
     expect(raw).not.toContain('signature');
     expect(raw).not.toContain('verificationUrl');
     expect(raw).not.toContain('qrDataUrl');
+  });
+
+  it('reports profile.createdAt from member_profiles.created_at distinct from credential.issuedAt for minted members', async () => {
+    const profileCreatedAt = new Date('2025-11-10T09:00:00.000Z');
+    const credentialIssuedAt = new Date('2026-06-01T12:00:00.000Z');
+
+    jest.spyOn(sessionModule, 'getSession').mockResolvedValue({
+      userId: 'user-minted-ts',
+      email: 'minted@sinet.africa',
+      phone: null,
+      roles: ['member'],
+      chapterIds: ['chap-1'],
+      is2faAuthenticated: true,
+      lastActive: Date.now(),
+    });
+
+    jest.spyOn(memberIdModule, 'getMemberCredential').mockResolvedValue({
+      id: 'cred-1',
+      userId: 'user-minted-ts',
+      memberId: 'SIN-FULOKOJA-26-0001',
+      fullMemberId: 'SIN-FULOKOJA-26-0001',
+      campusCode: 'FULOKOJA',
+      yearPrefix: '26',
+      sequenceNumber: 1,
+      issuedAt: credentialIssuedAt,
+      profileCreatedAt,
+      isMinted: true,
+      userEmail: 'minted@sinet.africa',
+      userPhone: null,
+      fullName: 'Minted Member',
+      avatarUrl: null,
+      bio: null,
+      programme: 'B.Sc Economics',
+      level: '300',
+      division: 'student_finance',
+      status: 'active',
+      referralCode: 'SINMINT01',
+      profileCompletenessPct: 90,
+      chapterId: 'chap-1',
+      chapterName: 'FULOKOJA Chapter',
+      chapterSlug: 'fulokoja',
+      universityName: 'Federal University Lokoja',
+      universityShortName: 'FULOKOJA',
+      signature: 'a'.repeat(32),
+      verificationPath: '/verify/SIN-FULOKOJA-26-0001?sig=' + 'a'.repeat(32),
+      verificationUrl: 'https://www.sinet.africa/verify/SIN-FULOKOJA-26-0001?sig=' + 'a'.repeat(32),
+    });
+
+    jest
+      .spyOn(memberIdModule, 'generateMemberQrDataUrl')
+      .mockResolvedValue('data:image/png;base64,fakeqr');
+
+    (db.select as jest.Mock).mockReturnValue({
+      from: jest.fn().mockReturnValue({
+        innerJoin: jest.fn().mockReturnValue({
+          where: jest.fn().mockResolvedValue([]),
+        }),
+      }),
+    });
+
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+
+    expect(body.authenticated).toBe(true);
+    expect(body.user.memberId).toBe('SIN-FULOKOJA-26-0001');
+    expect(body.user.profile.createdAt).toBe(profileCreatedAt.toISOString());
+    expect(body.user.credential).toEqual({
+      isMinted: true,
+      issuedAt: credentialIssuedAt.toISOString(),
+    });
+    expect(body.user.profile.createdAt).not.toBe(body.user.credential.issuedAt);
   });
 });

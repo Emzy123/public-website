@@ -224,6 +224,7 @@ describe('Digital Member ID, Normalization & QR Code Engine', () => {
         const testPhone = `+23480${Math.floor(10000000 + Math.random() * 90000000)}`;
         const [user] = await db.insert(users).values({ email: testEmail, phone: testPhone }).returning();
 
+        const backdatedCreatedAt = new Date('2025-05-01T10:00:00.000Z');
         await db.insert(memberProfiles).values({
           userId: user.id,
           fullName: 'Amina Test Ibrahim',
@@ -234,6 +235,7 @@ describe('Digital Member ID, Normalization & QR Code Engine', () => {
           status: 'active',
           referralCode: `SIN${Date.now().toString().slice(-6)}`,
           profileCompletenessPct: 80,
+          createdAt: backdatedCreatedAt,
         });
 
         const uniqueVerifyCampus = `VER${Date.now().toString(36).toUpperCase().slice(-5)}`;
@@ -250,6 +252,9 @@ describe('Digital Member ID, Normalization & QR Code Engine', () => {
         expect(verified?.division).toBe('student_finance');
         expect(verified?.signature).toBeDefined();
         expect(verified?.verificationUrl).toContain(minted.memberId);
+        expect(verified?.profileCreatedAt.toISOString()).toBe(backdatedCreatedAt.toISOString());
+        expect(verified?.issuedAt.toISOString()).toBe(minted.issuedAt.toISOString());
+        expect(verified?.profileCreatedAt.getTime()).not.toBe(verified?.issuedAt.getTime());
       });
 
       it('resolves referral code whose nanoid starts with SIN (e.g. SINSINAB) to the right member and not another', async () => {
