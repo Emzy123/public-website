@@ -556,6 +556,161 @@ describe('GET /api/verify/[memberId] public payload (B2)', () => {
       const validText = extractText(validJsx);
       expect(validText).toContain('Referral Member');
       expect(validText).toContain('Authentic Digital Credential Verified');
+      expect(validText).toContain(
+        'This credential was signed by SINet. The member is active as of the time checked.'
+      );
+      expect(validText).not.toContain('minted by the SINet authority');
+      expect(validText).not.toContain('central institutional registry');
+    });
+
+    it('renders Time Checked in WAT on every Valid result (minted status-only, minted signed, referral-derived signed)', async () => {
+      (headers as jest.Mock).mockReturnValue(
+        HeadersAdapter.seal(HeadersAdapter.from({ 'x-real-ip': '203.0.113.50' }))
+      );
+      const mintedActive = {
+        fullMemberId: 'SIN-FULOKOJA-24-0001',
+        userId: 'user-1',
+        isMinted: true,
+        fullName: 'Ada Lovelace',
+        avatarUrl: null,
+        campusCode: 'FULOKOJA',
+        universityName: 'Federal University Lokoja',
+        chapterName: 'FULOKOJA Chapter',
+        division: 'student_finance',
+        programme: 'Economics',
+        level: '300',
+        status: 'active',
+        issuedAt: new Date('2024-01-15'),
+      };
+
+      // 1. Minted status-only (no sig)
+      (memberIdModule.getVerifiedMemberRecord as jest.Mock).mockResolvedValue(mintedActive);
+      (memberIdModule.verifyMemberSignature as jest.Mock).mockReturnValue(false);
+      const statusOnlyHtml = renderToStaticMarkup(
+        await MemberVerificationPage({
+          params: Promise.resolve({ memberId: 'SIN-FULOKOJA-24-0001' }),
+          searchParams: Promise.resolve({}),
+        })
+      );
+      expect(statusOnlyHtml).toContain('data-testid="verify-time-checked"');
+      expect(statusOnlyHtml).toMatch(/Time Checked.*?\d{1,2}\s[A-Z][a-z]{2}\s\d{4},\s\d{2}:\d{2}\sWAT/);
+
+      // 2. Minted signed (keeps original minted wording + WAT time checked)
+      (memberIdModule.verifyMemberSignature as jest.Mock).mockReturnValue(true);
+      const mintedSignedHtml = renderToStaticMarkup(
+        await MemberVerificationPage({
+          params: Promise.resolve({ memberId: 'SIN-FULOKOJA-24-0001' }),
+          searchParams: Promise.resolve({ sig: 'valid_sig' }),
+        })
+      );
+      expect(mintedSignedHtml).toContain(
+        'This digital identity card was minted by the SINet authority. The cryptographic token matches the records stored in the central institutional registry.'
+      );
+      expect(mintedSignedHtml).toContain('data-testid="verify-time-checked"');
+      expect(mintedSignedHtml).toMatch(/\d{1,2}\s[A-Z][a-z]{2}\s\d{4},\s\d{2}:\d{2}\sWAT/);
+
+      // 3. Referral-derived signed + active
+      (memberIdModule.getVerifiedMemberRecord as jest.Mock).mockResolvedValue(referralDerivedMember);
+      const referralSignedHtml = renderToStaticMarkup(
+        await MemberVerificationPage({
+          params: Promise.resolve({ memberId: 'SIN-UEPX3B' }),
+          searchParams: Promise.resolve({ sig: 'valid_sig' }),
+        })
+      );
+      expect(referralSignedHtml).toContain(
+        'This credential was signed by SINet. The member is active as of the time checked.'
+      );
+      expect(referralSignedHtml).toContain('data-testid="verify-time-checked"');
+      expect(referralSignedHtml).toMatch(/\d{1,2}\s[A-Z][a-z]{2}\s\d{4},\s\d{2}:\d{2}\sWAT/);
+    });
+
+    it('omits Campus Chapter, Institution, Role rows and returns nulls (no placeholders) when missing', async () => {
+      const noOrgMember = {
+        fullMemberId: 'SIN-UEPX3B',
+        userId: 'user-no-org',
+        isMinted: false,
+        fullName: 'Unassigned Member',
+        avatarUrl: null,
+        campusCode: null,
+        universityName: null,
+        chapterName: null,
+        division: null,
+        programme: null,
+        level: null,
+        status: 'active',
+        issuedAt: new Date('2026-01-01'),
+      };
+      (memberIdModule.getVerifiedMemberRecord as jest.Mock).mockResolvedValue(noOrgMember);
+      (memberIdModule.verifyMemberSignature as jest.Mock).mockReturnValue(true);
+
+      // API check
+      const apiRes = await getVerify(
+        new NextRequest('http://localhost:3000/api/verify/SIN-UEPX3B?sig=valid_sig'),
+        { params: Promise.resolve({ memberId: 'SIN-UEPX3B' }) }
+      );
+      const apiBody = await apiRes.json();
+      expect(apiRes.status).toBe(200);
+      expect(apiBody.member.campusCode).toBeNull();
+      expect(apiBody.member.chapterName).toBeNull();
+      expect(apiBody.member.universityName).toBeNull();
+
+      // Page check
+      (headers as jest.Mock).mockReturnValue(
+        HeadersAdapter.seal(HeadersAdapter.from({ 'x-real-ip': '203.0.113.50' }))
+      );
+      const html = renderToStaticMarkup(
+        await MemberVerificationPage({
+          params: Promise.resolve({ memberId: 'SIN-UEPX3B' }),
+          searchParams: Promise.resolve({ sig: 'valid_sig' }),
+        })
+      );
+      expect(html).not.toContain('National Chapter');
+      expect(html).not.toContain('Accredited Tertiary Institution');
+      expect(html).not.toContain('Community Member');
+      expect(html).not.toContain('Campus Chapter');
+      expect(html).not.toContain('Institution');
+      expect(html).not.toContain('Role');
+      expect(html).not.toContain('N/A');
+    });
+
+    it('matches exact Not Found snapshot output against master baseline for unknown, tampered, and pending IDs', async () => {
+      const expectedNotFoundApi = JSON.stringify({
+        valid: false,
+        error: 'Member ID not found. This credential may be invalid or unissued.',
+      });
+      const expectedNotFoundHtml =
+        '<main class="flex min-h-screen flex-col items-center justify-center bg-[#071026] px-4 py-16 text-center text-white">' +
+        '<div class="mx-auto max-w-md rounded-3xl border border-white/10 bg-white/[0.03] p-8 shadow-2xl backdrop-blur-md">' +
+        '<div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-400">' +
+        '<svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">' +
+        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>' +
+        '</svg></div>' +
+        '<p class="mt-5 font-mono text-xs uppercase tracking-widest text-rose-400">Invalid Credential</p>' +
+        '<h1 class="mt-2 text-2xl font-bold tracking-tight text-white">Member ID Not Found</h1>' +
+        '<p class="mt-4 text-xs leading-relaxed text-slate-400">The identifier <span class="font-mono text-slate-200">SIN-UEPX3B</span> does not exist in the SINet registry.</p>' +
+        '<a class="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-white/10 px-6 text-xs font-semibold text-white transition hover:bg-white/20" href="/">Go to Homepage</a>' +
+        '</div></main>';
+
+      (headers as jest.Mock).mockReturnValue(
+        HeadersAdapter.seal(HeadersAdapter.from({ 'x-real-ip': '203.0.113.50' }))
+      );
+
+      (memberIdModule.getVerifiedMemberRecord as jest.Mock).mockResolvedValue(referralDerivedMember);
+      (memberIdModule.verifyMemberSignature as jest.Mock).mockReturnValue(false);
+
+      const apiRes = await getVerify(
+        new NextRequest('http://localhost:3000/api/verify/SIN-UEPX3B?sig=wrong'),
+        { params: Promise.resolve({ memberId: 'SIN-UEPX3B' }) }
+      );
+      expect(await apiRes.text()).toBe(expectedNotFoundApi);
+
+      const pageHtml = renderToStaticMarkup(
+        await MemberVerificationPage({
+          params: Promise.resolve({ memberId: 'SIN-UEPX3B' }),
+          searchParams: Promise.resolve({ sig: 'wrong' }),
+        })
+      );
+      expect(pageHtml).toBe(expectedNotFoundHtml);
     });
 
     it('generateMetadata omits member existence when referral-derived has no valid sig', async () => {

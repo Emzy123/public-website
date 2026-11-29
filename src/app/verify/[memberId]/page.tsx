@@ -4,6 +4,7 @@ import { permanentRedirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { getVerifiedMemberRecord, verifyMemberSignature, normalizeMemberId } from '@/lib/members/member-id';
 import { cleanFullName } from '@/lib/members/display';
+import { formatWatDateTime } from '@/lib/date';
 import { STUDENT_DIVISION_INFO, type StudentDivision } from '@/lib/schemas/member-application.schema';
 import { enforceRateLimit, getClientIp } from '@/lib/security/rate-limit-unified';
 
@@ -209,6 +210,7 @@ export default async function MemberVerificationPage(
   const isRevoked = record.status === 'suspended';
   const isValid = record.status === 'active' && !isRevoked;
   const credentialLabel = isValid ? 'Valid' : isRevoked ? 'Revoked' : 'Pending';
+  const checkedAtWat = isValid ? formatWatDateTime(new Date()) : null;
   const divisionInfo = record.division
     ? STUDENT_DIVISION_INFO[record.division as StudentDivision]
     : null;
@@ -290,32 +292,38 @@ export default async function MemberVerificationPage(
           {/* Details Section */}
           {isSigValid ? (
             <div className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-white/5 bg-white/[0.02] p-4 text-xs sm:grid-cols-2">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Campus Chapter
-                </p>
-                <p className="mt-1 font-medium text-slate-200">
-                  {record.chapterName || record.universityName || 'National Chapter'}
-                </p>
-              </div>
+              {record.chapterName?.trim() ? (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Campus Chapter
+                  </p>
+                  <p className="mt-1 font-medium text-slate-200">
+                    {record.chapterName.trim()}
+                  </p>
+                </div>
+              ) : null}
 
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Institution
-                </p>
-                <p className="mt-1 font-medium text-slate-200">
-                  {record.universityName || 'Accredited Tertiary Institution'}
-                </p>
-              </div>
+              {record.universityName?.trim() ? (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Institution
+                  </p>
+                  <p className="mt-1 font-medium text-slate-200">
+                    {record.universityName.trim()}
+                  </p>
+                </div>
+              ) : null}
 
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Role
-                </p>
-                <p className="mt-1 font-medium text-amber-300">
-                  {divisionInfo?.name || 'Community Member'}
-                </p>
-              </div>
+              {divisionInfo?.name ? (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Role
+                  </p>
+                  <p className="mt-1 font-medium text-amber-300">
+                    {divisionInfo.name}
+                  </p>
+                </div>
+              ) : null}
 
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -336,6 +344,17 @@ export default async function MemberVerificationPage(
                   })}
                 </p>
               </div>
+
+              {checkedAtWat ? (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Time Checked
+                  </p>
+                  <p className="mt-1 font-mono text-slate-300" data-testid="verify-time-checked">
+                    {checkedAtWat}
+                  </p>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="mt-6 grid grid-cols-1 gap-3 rounded-2xl border border-white/5 bg-white/[0.02] p-4 text-xs sm:grid-cols-2">
@@ -351,6 +370,16 @@ export default async function MemberVerificationPage(
                 </p>
                 <p className="mt-1 font-mono text-slate-200">{record.fullMemberId}</p>
               </div>
+              {checkedAtWat ? (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Time Checked
+                  </p>
+                  <p className="mt-1 font-mono text-slate-300" data-testid="verify-time-checked">
+                    {checkedAtWat}
+                  </p>
+                </div>
+              ) : null}
             </div>
           )}
 
@@ -369,8 +398,9 @@ export default async function MemberVerificationPage(
                 <span>Authentic Digital Credential Verified</span>
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-                This digital identity card was minted by the SINet authority. The
-                cryptographic token matches the records stored in the central institutional registry.
+                {record.isMinted
+                  ? 'This digital identity card was minted by the SINet authority. The cryptographic token matches the records stored in the central institutional registry.'
+                  : 'This credential was signed by SINet. The member is active as of the time checked.'}
               </p>
             </div>
           ) : (
