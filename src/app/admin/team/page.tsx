@@ -223,6 +223,15 @@ export default function AdminTeamPage() {
     if (selectedId === id) backToList();
   };
 
+  const moveMember = (fromIndex: number, toIndex: number) => {
+    if (!about) return;
+    if (toIndex < 0 || toIndex >= team.length || fromIndex === toIndex) return;
+    const nextTeam = [...team];
+    const [moved] = nextTeam.splice(fromIndex, 1);
+    nextTeam.splice(toIndex, 0, moved);
+    updateTeam(nextTeam);
+  };
+
   const loadDefaults = () => {
     if (!about) return;
     updateTeam(DEFAULT_ABOUT_TEAM.map((m) => ({ ...m })));
@@ -333,7 +342,7 @@ export default function AdminTeamPage() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {team.map((member) => (
+              {team.map((member, index) => (
                 <article
                   key={member.id}
                   className="flex flex-col overflow-hidden rounded-xl border border-[#e4dcc9] bg-white shadow-sm"
@@ -362,7 +371,32 @@ export default function AdminTeamPage() {
                     {member.brief && (
                       <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#7b7263]">{member.brief}</p>
                     )}
-                    <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#f0eadb] pt-3">
+                      <span className="text-xs font-medium text-[#7b7263]">
+                        Order #{index + 1}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => moveMember(index, index - 1)}
+                          disabled={index === 0}
+                          aria-label={`Move ${member.name || 'member'} up`}
+                          className="rounded-lg border border-[#d9d1bf] px-2.5 py-1 text-xs font-medium text-[#0d1a4a] hover:bg-[#f6f2e8] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          ↑ Move up
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveMember(index, index + 1)}
+                          disabled={index === team.length - 1}
+                          aria-label={`Move ${member.name || 'member'} down`}
+                          className="rounded-lg border border-[#d9d1bf] px-2.5 py-1 text-xs font-medium text-[#0d1a4a] hover:bg-[#f6f2e8] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          ↓ Move down
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mt-auto flex flex-wrap gap-2 pt-3">
                       <button
                         type="button"
                         onClick={() => openView(member)}

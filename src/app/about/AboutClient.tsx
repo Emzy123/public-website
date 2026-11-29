@@ -17,9 +17,19 @@ function TeamModal({
   whatsappDisplay: string;
   onClose: () => void;
 }) {
+  const title = member.title?.trim() ?? '';
+  const photo = member.photo?.trim() ?? '';
+  const bio = member.bio?.trim() ?? '';
+  const quote = member.quote?.trim() ?? '';
+  const achievement = member.achievement?.trim() ?? '';
+  const tags = mapLeadershipTags(member.empire);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${member.name} profile`}
       onClick={onClose}
     >
       <div
@@ -35,42 +45,56 @@ function TeamModal({
             ✕
           </button>
           <div className="flex items-center gap-5">
-            <div className="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-[#d9711b] flex-shrink-0">
-              <Image src={member.photo} alt={member.name} fill className="object-cover" />
+            <div className="relative w-20 h-20 rounded-2xl overflow-hidden border-2 border-[#d9711b] flex-shrink-0 bg-slate-800">
+              {photo ? (
+                <Image src={photo} alt={member.name} fill className="object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-2xl font-extrabold text-[#eccb7c]">
+                  {(member.name || '?').trim().charAt(0).toUpperCase()}
+                </div>
+              )}
             </div>
             <div>
               <h2 className="text-xl font-extrabold text-white">{member.name}</h2>
-              <p className="text-[#d9711b] font-semibold text-sm">{member.title}</p>
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {mapLeadershipTags(member.empire).map(({ label, isPillar }) => (
-                  <span
-                    key={label}
-                    className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${
-                      isPillar ? 'bg-[#d9711b]/20 text-[#eccb7c] border border-[#d9711b]/40 font-semibold' : 'bg-white/10 text-slate-300'
-                    }`}
-                  >
-                    {label}
-                  </span>
-                ))}
-              </div>
+              {title && <p className="text-[#d9711b] font-semibold text-sm">{title}</p>}
+              {tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {tags.map(({ label, isPillar }) => (
+                    <span
+                      key={label}
+                      className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${
+                        isPillar ? 'bg-[#d9711b]/20 text-[#eccb7c] border border-[#d9711b]/40 font-semibold' : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         <div className="p-8 space-y-6">
-          <div>
-            <h3 className="text-xs text-[#d9711b] font-bold uppercase tracking-widest mb-2">About</h3>
-            <p className="text-slate-600 leading-relaxed text-sm">{member.bio}</p>
-          </div>
+          {bio && (
+            <div>
+              <h3 className="text-xs text-[#d9711b] font-bold uppercase tracking-widest mb-2">About</h3>
+              <p className="text-slate-600 leading-relaxed text-sm">{bio}</p>
+            </div>
+          )}
 
-          <div className="bg-[#f6f2e8] rounded-2xl p-5 border-l-4 border-[#d9711b]">
-            <p className="italic text-[#0d1a4a] font-medium leading-relaxed">&ldquo;{member.quote}&rdquo;</p>
-          </div>
+          {quote && (
+            <div className="bg-[#f6f2e8] rounded-2xl p-5 border-l-4 border-[#d9711b]">
+              <p className="italic text-[#0d1a4a] font-medium leading-relaxed">&ldquo;{quote}&rdquo;</p>
+            </div>
+          )}
 
-          <div className="bg-[#0d1a4a] rounded-2xl p-5">
-            <h3 className="text-xs text-[#d9711b] font-bold uppercase tracking-widest mb-2">Key Achievement</h3>
-            <p className="text-slate-200 text-sm leading-relaxed">{member.achievement}</p>
-          </div>
+          {achievement && (
+            <div className="bg-[#0d1a4a] rounded-2xl p-5">
+              <h3 className="text-xs text-[#d9711b] font-bold uppercase tracking-widest mb-2">Key Achievement</h3>
+              <p className="text-slate-200 text-sm leading-relaxed">{achievement}</p>
+            </div>
+          )}
 
           {!member.hideContact ? (
             <a
@@ -283,47 +307,70 @@ export default function AboutClient({
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {team.map((member) => (
-              <button
-                key={member.id}
-                onClick={() => setSelectedMember(member)}
-                className="group text-left bg-[#f6f2e8] rounded-2xl overflow-hidden border border-slate-200 hover:border-[#d9711b]/60 hover:shadow-xl hover:shadow-[#d9711b]/10 hover:-translate-y-1 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#d9711b]"
-              >
-                <div className="relative h-52 overflow-hidden bg-slate-200">
-                  <Image
-                    src={member.photo}
-                    alt={member.name}
-                    fill
-                    className="object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d1a4a]/80 backdrop-blur-sm text-white text-xs font-semibold border border-[#d9711b]/30">
-                    <span>{member.empireEmoji}</span>
-                  </div>
-                  <div className="absolute inset-0 bg-[#0d1a4a]/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-4 text-center">
-                    <p className="text-[#d9711b] text-xs font-bold uppercase tracking-wider mb-2">View Profile</p>
-                    <p className="text-white text-xs leading-relaxed">{member.brief}</p>
-                  </div>
-                </div>
+            {team.map((member) => {
+              const photo = member.photo?.trim() ?? '';
+              const emoji = member.empireEmoji?.trim() ?? '';
+              const brief = member.brief?.trim() ?? '';
+              const title = member.title?.trim() ?? '';
+              const quote = member.quote?.trim() ?? '';
+              const tags = mapLeadershipTags(member.empire);
 
-                <div className="p-5">
-                  <h3 className="font-extrabold text-[#0d1a4a] text-base group-hover:text-[#d9711b] transition-colors">{member.name}</h3>
-                  <p className="text-slate-500 text-xs mt-0.5">{member.title}</p>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {mapLeadershipTags(member.empire).map(({ label, isPillar }) => (
-                      <span
-                        key={label}
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                          isPillar ? 'bg-[#d9711b]/15 text-[#0d1a4a] font-semibold' : 'bg-slate-200/80 text-slate-700'
-                        }`}
-                      >
-                        {label}
-                      </span>
-                    ))}
+              return (
+                <button
+                  key={member.id}
+                  onClick={() => setSelectedMember(member)}
+                  className="group text-left bg-[#f6f2e8] rounded-2xl overflow-hidden border border-slate-200 hover:border-[#d9711b]/60 hover:shadow-xl hover:shadow-[#d9711b]/10 hover:-translate-y-1 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#d9711b]"
+                >
+                  <div className="relative h-52 overflow-hidden bg-slate-200">
+                    {photo ? (
+                      <Image
+                        src={photo}
+                        alt={member.name}
+                        fill
+                        className="object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-[#0d1a4a]/10 text-4xl font-extrabold text-[#d9711b]">
+                        {(member.name || '?').trim().charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    {emoji && (
+                      <div className="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d1a4a]/80 backdrop-blur-sm text-white text-xs font-semibold border border-[#d9711b]/30">
+                        <span>{emoji}</span>
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-[#0d1a4a]/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-4 text-center">
+                      <p className="text-[#d9711b] text-xs font-bold uppercase tracking-wider mb-2">View Profile</p>
+                      {brief && (
+                        <p className="text-white text-xs leading-relaxed">{brief}</p>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-slate-400 text-xs mt-2 line-clamp-2 italic">&ldquo;{member.quote}&rdquo;</p>
-                </div>
-              </button>
-            ))}
+
+                  <div className="p-5">
+                    <h3 className="font-extrabold text-[#0d1a4a] text-base group-hover:text-[#d9711b] transition-colors">{member.name}</h3>
+                    {title && <p className="text-slate-500 text-xs mt-0.5">{title}</p>}
+                    {tags.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {tags.map(({ label, isPillar }) => (
+                          <span
+                            key={label}
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                              isPillar ? 'bg-[#d9711b]/15 text-[#0d1a4a] font-semibold' : 'bg-slate-200/80 text-slate-700'
+                            }`}
+                          >
+                            {label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {quote && (
+                      <p className="text-slate-400 text-xs mt-2 line-clamp-2 italic">&ldquo;{quote}&rdquo;</p>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>

@@ -27,7 +27,7 @@ export const PILLAR_MAPPING = {
       shortName: 'Trade & Distribution',
       description: 'Active goods trade, fashion, creative enterprise, wholesale distribution, and retail operations.',
       subsectors: ['Trade & Goods Distribution', 'Fashion & Creative'],
-      keywords: ['trade', 'distribut', 'fashion', 'creative', 'retail', 'wholesale', 'merchandis'],
+      keywords: ['trade', 'distribut', 'fashion', 'retail', 'wholesale', 'merchandis'],
     },
     'real-estate': {
       id: 'real-estate' as const,
@@ -45,7 +45,7 @@ export const PILLAR_MAPPING = {
     },
     socialImpact: {
       label: 'Cross-Pillar: Social Impact',
-      keywords: ['social', 'impact', 'branding', 'media', 'community'],
+      keywords: ['social', 'impact'],
     },
   },
 } as const;
@@ -136,20 +136,24 @@ export function mapLegacyTagToPillar(rawTag: string): {
 /**
  * Takes a comma-separated string or array of tags and returns deduplicated mapped public tags.
  */
-export function mapLeadershipTags(raw: string | string[]): Array<{ label: string; isPillar: boolean }> {
+export function mapLeadershipTags(raw?: string | string[] | null): Array<{ label: string; isPillar: boolean }> {
+  if (!raw) return [];
+
   const parts: string[] = Array.isArray(raw)
-    ? raw
+    ? raw.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean)
     : raw
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+
+  if (parts.length === 0) return [];
 
   const seen = new Set<string>();
   const result: Array<{ label: string; isPillar: boolean }> = [];
 
   for (const part of parts) {
     const mapped = mapLegacyTagToPillar(part);
-    if (!seen.has(mapped.label)) {
+    if (mapped.label && !seen.has(mapped.label)) {
       seen.add(mapped.label);
       result.push({ label: mapped.label, isPillar: mapped.isPillar });
     }
