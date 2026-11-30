@@ -57,9 +57,9 @@ export async function GET(request: NextRequest, props: { params: Promise<{ membe
       member: {
         memberId: record.fullMemberId,
         fullName: record.fullName,
-        campusCode: record.campusCode,
-        universityName: record.universityName,
-        chapterName: record.chapterName,
+        campusCode: record.campusCode || null,
+        universityName: record.universityName || null,
+        chapterName: record.chapterName || null,
         role: record.division,
         status: isRevoked ? 'revoked' : record.status,
         credential: isValid ? 'valid' : isRevoked ? 'revoked' : 'pending',

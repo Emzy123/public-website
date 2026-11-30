@@ -41,7 +41,7 @@ export async function GET() {
           status: credential.status,
           referralCode: credential.referralCode,
           profileCompletenessPct: credential.profileCompletenessPct,
-          createdAt: credential.issuedAt,
+          createdAt: credential.profileCreatedAt,
         };
         if (credential.chapterId) {
           chapter = {
@@ -154,6 +154,12 @@ export async function GET() {
       is2faAuthenticated: session.is2faAuthenticated,
       profile: profile || null,
       memberId: credential?.isMinted ? credential.memberId : null,
+      credential: credential
+        ? {
+            isMinted: credential.isMinted,
+            issuedAt: credential.issuedAt,
+          }
+        : null,
       memberCard,
       chapter: chapter
         ? {

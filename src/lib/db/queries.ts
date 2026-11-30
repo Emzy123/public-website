@@ -1,7 +1,6 @@
 import { unstable_noStore as noStore } from 'next/cache';
 import type { Empire, Rep, TeamMember } from '@/types';
 import { empires as defaultEmpires } from '@/lib/data/empires';
-import { teamMembers as defaultTeamMembers } from '@/lib/data/team';
 import { HowItWorksStep } from './types';
 import { getMongoDb } from './mongodb';
 import { readdirSync } from 'node:fs';
@@ -76,7 +75,7 @@ export async function getTeamMembers(): Promise<TeamMember[]> {
     return sortTeamByHierarchy(filterInactiveTeamRoles(attachTeamPhotosFromPublic(team)));
   } catch {
     return sortTeamByHierarchy(
-      filterInactiveTeamRoles(attachTeamPhotosFromPublic(buildTeamMembersFromPublicImages() ?? defaultTeamMembers))
+      filterInactiveTeamRoles(attachTeamPhotosFromPublic(buildTeamMembersFromPublicImages()))
     );
   }
 }

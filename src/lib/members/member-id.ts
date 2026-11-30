@@ -301,11 +301,13 @@ export type MemberCredential = {
   memberId: string;
   /** Alias preserved for verifier callers. */
   fullMemberId: string;
-  campusCode: string;
+  campusCode: string | null;
   yearPrefix: string;
   sequenceNumber: number;
   /** Stored issuance timestamp: member_ids.issued_at when minted, member_profiles.created_at when referral-derived. */
   issuedAt: Date;
+  /** Stored profile creation timestamp: member_profiles.created_at. */
+  profileCreatedAt: Date;
   isMinted: boolean;
   userEmail: string;
   userPhone: string | null;
@@ -377,6 +379,7 @@ export async function getMemberCredential(userId: string): Promise<MemberCredent
       yearPrefix: memberIds.yearPrefix,
       sequenceNumber: memberIds.sequenceNumber,
       issuedAt: memberIds.issuedAt,
+      profileCreatedAt: memberProfiles.createdAt,
       userEmail: users.email,
       userPhone: users.phone,
       fullName: memberProfiles.fullName,
@@ -420,6 +423,7 @@ export async function getMemberCredential(userId: string): Promise<MemberCredent
       yearPrefix: mintedRow.yearPrefix,
       sequenceNumber: mintedRow.sequenceNumber,
       issuedAt: mintedRow.issuedAt,
+      profileCreatedAt: mintedRow.profileCreatedAt,
       isMinted: true,
       userEmail: mintedRow.userEmail,
       userPhone: mintedRow.userPhone,
@@ -491,10 +495,11 @@ export async function getMemberCredential(userId: string): Promise<MemberCredent
     userId: profileRow.userId,
     memberId,
     fullMemberId: memberId,
-    campusCode: profileRow.campusCode || 'KOGI',
+    campusCode: profileRow.campusCode || null,
     yearPrefix: getCurrentYearPrefix(),
     sequenceNumber: 0,
     issuedAt: profileRow.issuedAt,
+    profileCreatedAt: profileRow.issuedAt,
     isMinted: false,
     userEmail: profileRow.userEmail,
     userPhone: profileRow.userPhone,

@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import crypto from 'crypto';
 import {
   normalizeMemberId,
   formatMemberId,
@@ -9,6 +10,7 @@ import {
   createMemberVerificationSignature,
   verifyMemberSignature,
   mintMemberId,
+  getMemberCredential,
   getVerifiedMemberRecord,
   generateMemberQrSvg,
   generateMemberQrDataUrl,
@@ -173,6 +175,40 @@ describe('Digital Member ID, Normalization & QR Code Engine', () => {
     expect(dataUrl).toContain('data:image/png;base64,');
   });
 
+  it('validates golden verification signatures generated on master for referral-derived and minted credentials', () => {
+    const prevAuthSecret = process.env.AUTH_SECRET;
+    process.env.AUTH_SECRET = 'cross-version-stability-test-secret-32c';
+    try {
+      // Golden value captured on master (ef7af76) for an active referral-derived profile with no chapter/campusCode
+      const referralMasterSig = '0e4aa2a7b1ec17bc85966a8af2f0a886';
+      expect(
+        verifyMemberSignature(
+          'SIN-CV9073',
+          '5837cdea-46ee-46c8-a0c0-28be7db6fef2',
+          new Date('2026-10-01T10:00:00.000Z'),
+          referralMasterSig
+        )
+      ).toBe(true);
+
+      // Golden value for a minted credential using master's payload format
+      const mintedMasterSig = '0642e9d60586b1d6f3f364c9ba0b61b3';
+      expect(
+        verifyMemberSignature(
+          'SIN-FULOKOJA-26-0042',
+          '00000000-0000-4000-8000-000000000042',
+          new Date('2026-10-15T14:30:00.000Z'),
+          mintedMasterSig
+        )
+      ).toBe(true);
+    } finally {
+      if (prevAuthSecret === undefined) {
+        delete process.env.AUTH_SECRET;
+      } else {
+        process.env.AUTH_SECRET = prevAuthSecret;
+      }
+    }
+  });
+
   (process.env.POSTGRES_TEST_DB_AVAILABLE !== '0' ? describe : describe.skip)(
     'PostgreSQL Database Dependent Operations',
     () => {
@@ -224,6 +260,7 @@ describe('Digital Member ID, Normalization & QR Code Engine', () => {
         const testPhone = `+23480${Math.floor(10000000 + Math.random() * 90000000)}`;
         const [user] = await db.insert(users).values({ email: testEmail, phone: testPhone }).returning();
 
+        const backdatedCreatedAt = new Date('2025-05-01T10:00:00.000Z');
         await db.insert(memberProfiles).values({
           userId: user.id,
           fullName: 'Amina Test Ibrahim',
@@ -234,6 +271,7 @@ describe('Digital Member ID, Normalization & QR Code Engine', () => {
           status: 'active',
           referralCode: `SIN${Date.now().toString().slice(-6)}`,
           profileCompletenessPct: 80,
+          createdAt: backdatedCreatedAt,
         });
 
         const uniqueVerifyCampus = `VER${Date.now().toString(36).toUpperCase().slice(-5)}`;
@@ -250,6 +288,9 @@ describe('Digital Member ID, Normalization & QR Code Engine', () => {
         expect(verified?.division).toBe('student_finance');
         expect(verified?.signature).toBeDefined();
         expect(verified?.verificationUrl).toContain(minted.memberId);
+        expect(verified?.profileCreatedAt.toISOString()).toBe(backdatedCreatedAt.toISOString());
+        expect(verified?.issuedAt.toISOString()).toBe(minted.issuedAt.toISOString());
+        expect(verified?.profileCreatedAt.getTime()).not.toBe(verified?.issuedAt.getTime());
       });
 
       it('resolves referral code whose nanoid starts with SIN (e.g. SINSINAB) to the right member and not another', async () => {
@@ -306,6 +347,89 @@ describe('Digital Member ID, Normalization & QR Code Engine', () => {
         // Querying SIN<tag> must still resolve to Other Member
         const resolvedOther = await getVerifiedMemberRecord(shortReferral);
         expect(resolvedOther?.userId).toBe(userOther.id);
+      });
+
+      it('preserves signature validity across master -> verify-copy for active referral-derived (no campusCode) and minted members', async () => {
+        const masterStyleSig = (id: string, uid: string, issued: Date) => {
+          const secret =
+            process.env.AUTH_SECRET?.trim() ||
+            process.env.ADMIN_SESSION_SECRET?.trim() ||
+            'sinet-development-verification-hmac-secret-32-chars';
+          const payload = `${id.trim().toUpperCase()}:${uid}:${Math.floor(issued.getTime() / 1000)}`;
+          return crypto.createHmac('sha256', secret).update(payload).digest('hex').slice(0, 32);
+        };
+
+        const ts = Date.now();
+        const refCode = `SINNC${ts.toString().slice(-4)}`;
+        const createdAt = new Date('2026-10-01T10:00:00.000Z');
+
+        // 1. Active referral-derived member with no chapterId (no campusCode)
+        const [refUser] = await db
+          .insert(users)
+          .values({
+            email: `sig-stab-ref-${ts}@uni.edu.ng`,
+            phone: `+23487${ts.toString().slice(-8)}`,
+          })
+          .returning();
+
+        await db.insert(memberProfiles).values({
+          userId: refUser.id,
+          fullName: 'No Campus Member',
+          chapterId: null,
+          division: 'student_finance',
+          status: 'active',
+          referralCode: refCode,
+          profileCompletenessPct: 70,
+          createdAt,
+        });
+
+        const refExpectedId = formatMemberId(refCode);
+        const refSigFromMasterLogic = masterStyleSig(refExpectedId, refUser.id, createdAt);
+        const refCredential = await getMemberCredential(refUser.id);
+        const refVerified = await getVerifiedMemberRecord(refExpectedId);
+
+        expect(refCredential?.campusCode).toBeNull();
+        expect(refVerified?.campusCode).toBeNull();
+        expect(refCredential?.verificationPath).toBe(`/verify/${refExpectedId}?sig=${refSigFromMasterLogic}`);
+        expect(
+          refVerified
+            ? verifyMemberSignature(refVerified.fullMemberId, refVerified.userId, refVerified.issuedAt, refSigFromMasterLogic)
+            : false
+        ).toBe(true);
+
+        // 2. Active minted member
+        const [mintUser] = await db
+          .insert(users)
+          .values({
+            email: `sig-stab-mint-${ts}@uni.edu.ng`,
+            phone: `+23486${ts.toString().slice(-8)}`,
+          })
+          .returning();
+
+        await db.insert(memberProfiles).values({
+          userId: mintUser.id,
+          fullName: 'Minted Stability Member',
+          chapterId: null,
+          division: 'student_enterprise',
+          status: 'active',
+          referralCode: `SINMS${ts.toString().slice(-4)}`,
+          profileCompletenessPct: 85,
+          createdAt: new Date('2026-09-15T08:00:00.000Z'),
+        });
+
+        const uniqueCampus = `STB${ts.toString(36).toUpperCase().slice(-5)}`;
+        const minted = await mintMemberId({ userId: mintUser.id, campusCode: uniqueCampus });
+        const mintSigFromMasterLogic = masterStyleSig(minted.memberId, mintUser.id, minted.issuedAt);
+        const mintCredential = await getMemberCredential(mintUser.id);
+        const mintVerified = await getVerifiedMemberRecord(minted.memberId);
+
+        expect(mintCredential?.isMinted).toBe(true);
+        expect(mintCredential?.verificationPath).toBe(`/verify/${minted.memberId}?sig=${mintSigFromMasterLogic}`);
+        expect(
+          mintVerified
+            ? verifyMemberSignature(mintVerified.fullMemberId, mintVerified.userId, mintVerified.issuedAt, mintSigFromMasterLogic)
+            : false
+        ).toBe(true);
       });
     }
   );
